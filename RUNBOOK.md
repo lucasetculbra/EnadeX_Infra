@@ -40,6 +40,15 @@ As operações abaixo citam o nome no hPanel e, entre parênteses, a ferramenta 
 As versões publicadas ficam na aba Packages de https://github.com/lucasetculbra; a tag é o sha de 12 caracteres da fonte. Para
 fixar uma versão sem o *Promover*, defina `API_TAG`, `WEB_TAG` ou `EDGE_TAG` no hPanel e Atualize.
 
+### Versões em produção (a primeira linha é a atual; a de baixo é o rollback)
+
+| Data | api | web | edge | O que entrou |
+|---|---|---|---|---|
+| 05/12/2026 | `8a2bcb53c76a` | `4c7a3c7b4158` | `09a0f2ba033e` | Backend #3, #4 e #5 (10 descrições versionadas, Gemini pelo `google-genai`, texto do teste F, Dockerfile avulso do ENADE-Time), Frontend #2 (og:image absoluto, robots, sitemap, repositórios, CI de testes) e este repositório (smoke tests, checagem de tipos) |
+| 26/11/2026 | `9a64cc6c133e` | `17f02de2560f` | `b8535a67f130` | Estatística descritiva por curso-ano (Backend #1, Frontend #1) |
+
+Snapshot da VPS antes do deploy de 05/12/2026: `495351` (vale até 06/12/2026 22:21Z).
+
 ## Primeiro deploy
 
 Pré-requisitos:
