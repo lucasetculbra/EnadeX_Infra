@@ -49,10 +49,17 @@ O CI roda em push na `main` deste repositório, manualmente (Actions → *Imagen
 branch, tag ou commit de cada fonte) e por `repository_dispatch` (`backend-atualizado`, `frontend-atualizado`). Cada
 imagem só é publicada depois de passar num teste de fumaça:
 
-- **api:** sobe sem segredos e responde `/api/health`, o que falha se algum dos 4 módulos não importar. As versões
-  resolvidas das dependências ficam no artefato `api-requirements-lock`.
-- **web:** 10 páginas respondem 200, `/enade-time/spd` redireciona (307), uma rota inexistente dá o 404 do módulo e a
-  URL de produção está no bundle.
+- **api:**
+  - sobe sem segredos e responde `/api/health`, o que falha se algum dos 4 módulos não importar;
+  - o SDK `google-genai` importa;
+  - as 10 descrições versionadas do EduCluster estão na imagem.
+
+  As versões resolvidas das dependências ficam no artefato `api-requirements-lock`.
+- **web:**
+  - o build checa os tipos (`typescript.ignoreBuildErrors: false` em `web/next.config.deploy.mjs`);
+  - 10 páginas, `robots.txt` e `sitemap.xml` respondem 200, `/enade-time/spd` redireciona (307) e uma rota
+    inexistente dá o 404 do módulo;
+  - a URL de produção está no bundle, no `og:image` e no sitemap.
 - **edge:** `nginx -t`.
 
 Publicar uma imagem não muda o site. A VPS só troca de versão quando o projeto é atualizado (ver RUNBOOK).

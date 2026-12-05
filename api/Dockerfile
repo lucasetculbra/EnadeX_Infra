@@ -31,8 +31,9 @@ RUN pip install -r /opt/enadex/requirements.txt \
 COPY --chmod=0755 api/entrypoint.sh api/warmup.py /opt/enadex/
 
 # O código já entra com o dono certo (um chown -R depois duplicaria a camada inteira). As pastas onde os módulos
-# gravam em tempo de execução são criadas aqui para que o volume nomeado herde o dono: educluster/.cache (descrições
-# por IA; o parquet dali só vale para a origem local) e e_xplainenade/local/outputs (PDFs; vira tmpfs no compose).
+# gravam em tempo de execução são criadas aqui para que o volume nomeado herde o dono: educluster/.cache (parquet da
+# origem local) e e_xplainenade/local/outputs (PDFs; vira tmpfs no compose). As descrições por IA do EduCluster vêm
+# prontas em educluster/descricoes, versionadas no backend.
 COPY --chown=appuser:appuser backend/ /app/
 RUN chown appuser:appuser /app \
  && install -d -o appuser -g appuser /app/educluster/.cache /app/e_xplainenade/local /app/e_xplainenade/local/outputs

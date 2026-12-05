@@ -72,6 +72,15 @@ jobs:
           done
           docker logs api; exit 1
 
+      - name: SDK do Gemini e descrições versionadas do EduCluster na imagem
+        run: |
+          docker run --rm --entrypoint python enadex-api:teste -c "
+          import pathlib
+          from google import genai
+          n = len(list(pathlib.Path('/app/educluster/descricoes').glob('*.json')))
+          print(f'google-genai {genai.__version__}; {n} descrições versionadas')
+          raise SystemExit(0 if n >= 10 else 1)"
+
       - name: Versões resolvidas (lock)
         run: docker run --rm --entrypoint cat enadex-api:teste /opt/enadex/requirements.lock > requirements.lock
 
@@ -155,12 +164,19 @@ jobs:
           200 /educluster
           200 /educluster/cursos/1
           200 /repositorios
+          200 /robots.txt
+          200 /sitemap.xml
           307 /enade-time/spd
           404 /enade-time/rota-inexistente
           ROTAS
           [ "$falhou" = "0" ] || { docker logs web; exit 1; }
           docker exec web sh -c 'grep -rl "https://enadex.org" .next/static | head -n 1' | grep -q . \
             || { echo "URL de produção ausente do bundle"; exit 1; }
+          # og:image absoluto: sem metadataBase, o Next fora da Vercel gerava http://localhost:3000/img/og-image.png.
+          curl -fsS http://127.0.0.1:3000/ | grep -q "property=\"og:image\" content=\"${SITE_URL}/img/og-image.png\"" \
+            || { echo "og:image sem a URL de produção"; exit 1; }
+          curl -fsS http://127.0.0.1:3000/sitemap.xml | grep -q "<loc>${SITE_URL}/enade-time</loc>" \
+            || { echo "sitemap sem a URL de produção"; exit 1; }
 
       - uses: docker/login-action@v3
         with:

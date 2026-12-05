@@ -73,14 +73,17 @@ services:
       SUPABASE_KEY: ${SUPABASE_KEY}
       ENADE_TIME_DB_URL: ${ENADE_TIME_DB_URL}
       EXPLAINENADE_REFRESH_TOKEN: ${EXPLAINENADE_REFRESH_TOKEN}
+      # Vazia de propósito (decisão de 05/12/2026): as descrições do EduCluster vêm versionadas na imagem. Com a chave,
+      # qualquer visitante geraria textos pagos variando n_minimo e k na API pública.
       GEMINI_API_KEY: ${GEMINI_API_KEY}
       EDUCLUSTER_ORIGEM: supabase
       POOL_MAXCONN: "10"
       WARMUP: "1"
     volumes:
-      # Descrições por IA do EduCluster (Gemini, um JSON por contexto): sobrevivem a reinícios e deploys, então cada
-      # texto é pago uma vez só. As bases de dados ficam só em memória e são recarregadas do Supabase a cada partida
-      # (o aquecimento faz isso antes do primeiro visitante); reiniciar o projeto = dados atualizados.
+      # educluster/.cache só guarda o parquet da origem local, que a produção (origem supabase) não usa. As descrições
+      # por IA ficam versionadas na imagem (educluster/descricoes, desde 12/2026). As bases de dados ficam só em
+      # memória e são recarregadas do Supabase a cada partida (o aquecimento faz isso antes do primeiro visitante);
+      # reiniciar o projeto = dados atualizados.
       - educluster_cache:/app/educluster/.cache
     tmpfs:
       - /app/e_xplainenade/local/outputs:size=200m,mode=1777

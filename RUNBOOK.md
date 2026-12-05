@@ -103,6 +103,19 @@ seq 1 120 | xargs -P 60 -I{} curl -s -o /dev/null -w '%{http_code}\n' https://en
 # Tempo até o primeiro byte. Metas: HTML < 200 ms; GET de API em cache < 100 ms
 curl -s -o /dev/null -w 'TTFB %{time_starttransfer}s\n' https://enadex.org/
 curl -s -o /dev/null -w 'TTFB %{time_starttransfer}s\n' https://enadex.org/api/educluster/areas
+
+# Descrições por IA do EduCluster: as 10 que o site pode pedir vêm do arquivo versionado ("disponivel": true)
+for q in "" "?k=2" "?k=4" "?k=5" "?k=6" "?k=7" "?k=8"; do
+  curl -s "https://enadex.org/api/educluster/cursos/clusters/descricao$q" | grep -o '"disponivel":[a-z]*'
+done
+for e in objetivo_discursivo trio par; do
+  curl -s "https://enadex.org/api/educluster/estudantes/clusters/descricao?espaco=$e" | grep -o '"disponivel":[a-z]*'
+done
+
+# Prévia de link e indexação
+curl -s https://enadex.org/ | grep -o 'property="og:image" content="[^"]*"'   # https://enadex.org/img/og-image.png
+curl -s -o /dev/null -w '%{http_code}\n' https://enadex.org/robots.txt          # 200
+curl -s -o /dev/null -w '%{http_code}\n' https://enadex.org/sitemap.xml         # 200
 ```
 
 - As duas rotas de dados (MultiENADE e EduCluster) devem voltar 200 com mais de 200 B: é a prova de que a chave de
@@ -125,7 +138,7 @@ curl -s -o /dev/null -w 'TTFB %{time_starttransfer}s\n' https://enadex.org/api/e
 | `SUPABASE_KEY` | Chave de serviço. As tabelas do MultiENADE, do EduCluster e do E-XplainENADE têm RLS sem policy | Paulo |
 | `ENADE_TIME_DB_URL` | DSN do papel somente leitura `enade_time_reader` pelo Session Pooler (porta 5432) | Lucas |
 | `EXPLAINENADE_REFRESH_TOKEN` | Token aleatório da recarga do E-XplainENADE (a rota fica bloqueada na borda de qualquer forma) | gerar: `python -c "import secrets; print(secrets.token_urlsafe(32))"` |
-| `GEMINI_API_KEY` | Descrições automáticas do EduCluster; cada texto é gerado uma vez e guardado no volume | responsável pelo EduCluster |
+| `GEMINI_API_KEY` | **Fica vazia em produção** (decisão de 05/12/2026). As 10 descrições por IA que o site pode pedir vêm versionadas no backend (`educluster/descricoes/`). Com a chave, qualquer visitante geraria textos pagos variando `n_minimo` e `k` na API pública | ninguém: texto novo se gera fora da produção (README do EduCluster) e entra por commit |
 
 **Rotação:** cole o valor novo no hPanel, Atualize e verifique as rotas de dados. Só então revogue o antigo.
 
@@ -141,11 +154,20 @@ públicos e são lidos sem credencial. Se um deles voltar a ser privado, o job c
   - se a API cair, a borda continua servindo o que já está em cache;
   - Reiniciar o projeto esvazia o cache. Por isso a validade é longa: dado republicado = reiniciar.
 - **Pico de memória:** com as bases carregadas, a API ocupa ~2 GiB, e os cálculos do EduCluster somam picos. Com
-  limite de 3 GiB, ela caiu no aquecimento em 05/11/2026. O limite é 4,5 GiB, e o aquecimento calcula cada rota uma vez.
+  limite de 3 GiB, ela caiu no aquecimento em 05/11/2026. O limite certo é 4,5 GiB (`memory: 4608M` na `api`), e o
+  aquecimento calcula cada rota uma vez.
+  - **Conferir:** `VPS_getProjectContainersV1` → `memory_total` da `enadex-api-1` deve ser 4831838208.
+  - **Em 05/12/2026 ainda estava errado no hPanel:** a `api` com 3 GiB (3221225472) e a `edge` com 4,5 GiB, porque a
+    edição de 05/11 foi feita no serviço errado. A API reiniciou por volta de 03/12.
+  - **Como corrigir:** no editor do projeto, a linha abaixo de `cpus: "1.50"` da `api` passa a `memory: 4608M`, e a
+    `edge` volta a `memory: 256M`. Salvar recria o projeto (aquecimento ~4 min).
 - **API:** as bases ficam em memória, sem validade por tempo, e são recarregadas a cada partida pelo aquecimento
   (`api/warmup.py`). Dados novos no Supabase aparecem depois de Reiniciar.
-- **Volume `educluster_cache`:** descrições por IA do EduCluster. Sobrevive a deploys. Apagá-lo obriga a gerar tudo de
-  novo, com custo no Gemini.
+- **Descrições por IA do EduCluster:** vêm na imagem (`educluster/descricoes/`, um JSON por contexto, com o modelo que
+  gerou o texto). A chave do arquivo é o SHA-256 do contexto: se os dados do EduCluster forem republicados e os
+  resultados mudarem, as chaves mudam e as descrições precisam ser geradas de novo e commitadas. Sem isso, a página
+  mostra "indisponível".
+- **Volume `educluster_cache`:** só o parquet da origem local, que a produção não usa. Pode ficar vazio.
 
 ## Rotas bloqueadas na borda
 
@@ -153,7 +175,7 @@ públicos e são lidos sem credencial. Se um deles voltar a ser privado, o job c
 |---|---|---|
 | `POST /api/multienade/reprocessar/*` | Retreina modelos e trunca/regrava tabelas com a chave de serviço, sem autenticação | Rodar o reprocessamento fora da produção (máquina do grupo) e depois Reiniciar |
 | `POST /api/e-xplainenade/dataset/refresh` | Recarrega as 13 tabelas do módulo | Reiniciar o projeto faz o mesmo |
-| `?forcar=true` nas descrições do EduCluster | Uma chamada paga ao Gemini a cada acesso | As descrições se renovam sozinhas quando os dados (o contexto) mudam |
+| `?forcar=true` nas descrições do EduCluster | Ignora o texto versionado e tentaria gerar outro (chamada paga ao Gemini; em produção não há chave) | Gerar fora da produção e commitar em `educluster/descricoes/` |
 
 ## Limites que protegem o projeto vizinho
 
