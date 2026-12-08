@@ -44,10 +44,18 @@ fixar uma versão sem o *Promover*, defina `API_TAG`, `WEB_TAG` ou `EDGE_TAG` no
 
 | Data | api | web | edge | O que entrou |
 |---|---|---|---|---|
+| 08/12/2026 | `419c26dc6770` | `4c7a3c7b4158` | `2da413580593` | Backend `419c26d` (EduCluster: prompt para o público leigo e as 8 descrições que o site mostra geradas de novo; trio e par, só pela API, sem mudança). Web e borda sem mudança de código, só imagem nova |
 | 05/12/2026 | `8a2bcb53c76a` | `4c7a3c7b4158` | `09a0f2ba033e` | Backend #3, #4 e #5 (10 descrições versionadas, Gemini pelo `google-genai`, texto do teste F, Dockerfile avulso do ENADE-Time), Frontend #2 (og:image absoluto, robots, sitemap, repositórios, CI de testes) e este repositório (smoke tests, checagem de tipos) |
 | 26/11/2026 | `9a64cc6c133e` | `17f02de2560f` | `b8535a67f130` | Estatística descritiva por curso-ano (Backend #1, Frontend #1) |
 
-Snapshot da VPS antes do deploy de 05/12/2026: `495351` (vale até 06/12/2026 22:21Z).
+Snapshot da VPS antes do deploy de 08/12/2026: `500001` (vale até 09/12/2026 13:14Z).
+
+- A tag da web é o sha do frontend: um build novo da mesma fonte reaponta a mesma tag para outra imagem, com o mesmo
+  código.
+- Um build novo da borda gera imagem nova; no Atualizar, a `edge` é recriada e o cache de 7 dias se esvazia.
+- Num deploy que só muda o que a API devolve (por exemplo, as descrições do EduCluster), confira em
+  `VPS_getProjectContainersV1` que a `edge` ganhou id novo. Se não ganhou, Reinicie o projeto; sem isso, a borda serve
+  a resposta antiga por até 7 dias.
 
 ## Primeiro deploy
 
@@ -166,8 +174,8 @@ públicos e são lidos sem credencial. Se um deles voltar a ser privado, o job c
   limite de 3 GiB, ela caiu no aquecimento em 05/11/2026. O limite certo é 4,5 GiB (`memory: 4608M` na `api`), e o
   aquecimento calcula cada rota uma vez.
   - **Conferir:** `VPS_getProjectContainersV1` → `memory_total` da `enadex-api-1` deve ser 4831838208.
-  - **Em 05/12/2026 ainda estava errado no hPanel:** a `api` com 3 GiB (3221225472) e a `edge` com 4,5 GiB, porque a
-    edição de 05/11 foi feita no serviço errado. A API reiniciou por volta de 03/12.
+  - **Em 05/12/2026, e de novo em 08/12/2026, ainda estava errado no hPanel:** a `api` com 3 GiB (3221225472) e a
+    `edge` com 4,5 GiB, porque a edição de 05/11 foi feita no serviço errado. A API reiniciou por volta de 03/12.
   - **Como corrigir:** no editor do projeto, a linha abaixo de `cpus: "1.50"` da `api` passa a `memory: 4608M`, e a
     `edge` volta a `memory: 256M`. Salvar recria o projeto (aquecimento ~4 min).
 - **API:** as bases ficam em memória, sem validade por tempo, e são recarregadas a cada partida pelo aquecimento
