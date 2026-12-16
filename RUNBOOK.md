@@ -27,10 +27,10 @@ As operações abaixo citam o nome no hPanel e, entre parênteses, a ferramenta 
 
 | Quero | Como | Tempo |
 |---|---|---|
-| Publicar nova versão do backend ou do frontend | GitHub → `EnadeX_Infra` → Actions → *Imagens do EnadeX* → *Run workflow*. Quando ficar verde, **Atualizar** o projeto `enadex` (`VPS_updateProjectV1`) | CI ~5 min + aquecimento ~4 min |
-| Voltar uma versão | Actions → *Promover versão* (imagem + sha anterior), depois **Atualizar** | ~1 min + aquecimento ~4 min |
-| Mostrar dados republicados no Supabase | **Reiniciar** o projeto (`VPS_restartProjectV1`): a API recarrega as bases e a borda esvazia o cache | aquecimento ~4 min |
-| Trocar um segredo | Editar a variável no hPanel e **Atualizar**; só Reiniciar não aplica `.env` novo | aquecimento ~4 min |
+| Publicar nova versão do backend ou do frontend | GitHub → `EnadeX_Infra` → Actions → *Imagens do EnadeX* → *Run workflow* (veja antes "O que ainda não foi publicado"). Quando ficar verde, **Atualizar** o projeto `enadex` (`VPS_updateProjectV1`) | CI ~3 min + site fora ~45 s; ENADE-Time pronto em 10 s, o resto em ~2,5 min |
+| Voltar uma versão | Actions → *Promover versão* (imagem + sha anterior), depois **Atualizar** | ~1 min + aquecimento ~2,5 min |
+| Mostrar dados republicados no Supabase | **Reiniciar** o projeto (`VPS_restartProjectV1`): a API recarrega as bases e a borda esvazia o cache | aquecimento ~2,5 min |
+| Trocar um segredo | Editar a variável no hPanel e **Atualizar**; só Reiniciar não aplica `.env` novo | aquecimento ~2,5 min |
 | Tirar o site do ar | **Parar** o projeto (`VPS_stopProjectV1`); o `n8n` não é afetado | segundos |
 | Ver o que está rodando | `VPS_getProjectContainersV1` (estado e health), `VPS_getProjectLogsV1`, `VPS_getMetricsV1` | — |
 
@@ -44,11 +44,19 @@ fixar uma versão sem o *Promover*, defina `API_TAG`, `WEB_TAG` ou `EDGE_TAG` no
 
 | Data | api | web | edge | O que entrou |
 |---|---|---|---|---|
+| 15/12/2026 | `0662ed9f0b08` | `fceb5956d139` | `cd50e8eeb3c8` | Backend #7 (conexão quebrada sai do pool e a causa vai para o log) e #8 (médias do ENADE-Time por curso-ano e nomes dos grupos 40 e 4004, D19 e D20), Frontend #3 (painel com os números e os textos do artigo) e este repositório (aquecimento com os endereços exatos do site) |
 | 08/12/2026 | `419c26dc6770` | `4c7a3c7b4158` | `2da413580593` | Backend `419c26d` (EduCluster: prompt para o público leigo e as 8 descrições que o site mostra geradas de novo; trio e par, só pela API, sem mudança). Web e borda sem mudança de código, só imagem nova |
 | 05/12/2026 | `8a2bcb53c76a` | `4c7a3c7b4158` | `09a0f2ba033e` | Backend #3, #4 e #5 (10 descrições versionadas, Gemini pelo `google-genai`, texto do teste F, Dockerfile avulso do ENADE-Time), Frontend #2 (og:image absoluto, robots, sitemap, repositórios, CI de testes) e este repositório (smoke tests, checagem de tipos) |
 | 26/11/2026 | `9a64cc6c133e` | `17f02de2560f` | `b8535a67f130` | Estatística descritiva por curso-ano (Backend #1, Frontend #1) |
 
-Snapshot da VPS antes do deploy de 08/12/2026: `500001` (vale até 09/12/2026 13:14Z).
+Snapshot da VPS antes do deploy de 15/12/2026: `514520` (vale até 17/12/2026 01:33Z).
+
+### O que ainda não foi publicado
+
+Em 15/12/2026, a `main` do backend e a `master` do frontend têm commits do E-XplainENADE (correções pedidas pela banca,
+14/12) que não estão em produção. O *Run workflow* com os valores padrão os publica junto. Combine antes com o autor;
+para publicar sem eles, informe em `backend_ref` e `frontend_ref` o SHA completo do commit desejado, como foi feito
+nesse deploy.
 
 - A tag da web é o sha do frontend: um build novo da mesma fonte reaponta a mesma tag para outra imagem, com o mesmo
   código.
@@ -147,6 +155,21 @@ curl -s -o /dev/null -w '%{http_code}\n' https://enadex.org/sitemap.xml         
 
   A `degradacao` derruba o Postgres local e não se aplica à produção.
 
+### Cache sem falhas
+
+Depois do aquecimento, toda chamada `GET` à API feita ao abrir uma página tem de sair do cache (`X-Cache: HIT`). A chave
+do cache é o endereço inteiro, com os parâmetros, e a lista fica em `api/warmup.py`. Se o site passar a pedir um endereço
+novo, acrescente-o lá; sem isso, o primeiro visitante depois de um deploy espera o cálculo. Em 15/12/2026, três rotas do
+EduCluster estavam fora da lista, e uma delas levou 48 s para responder.
+
+Para conferir (abre as páginas do sitemap num navegador e acusa cada chamada fora do cache):
+
+```sh
+cd ferramentas && npm install && npm run cache
+```
+
+Rode com a rede livre: um download em paralelo parece lentidão do site.
+
 ## Segredos
 
 | Variável | O que é | Quem fornece |
@@ -177,7 +200,7 @@ públicos e são lidos sem credencial. Se um deles voltar a ser privado, o job c
   - **Em 05/12/2026, e de novo em 08/12/2026, ainda estava errado no hPanel:** a `api` com 3 GiB (3221225472) e a
     `edge` com 4,5 GiB, porque a edição de 05/11 foi feita no serviço errado. A API reiniciou por volta de 03/12.
   - **Como corrigir:** no editor do projeto, a linha abaixo de `cpus: "1.50"` da `api` passa a `memory: 4608M`, e a
-    `edge` volta a `memory: 256M`. Salvar recria o projeto (aquecimento ~4 min).
+    `edge` volta a `memory: 256M`. Salvar recria o projeto (aquecimento ~2,5 min).
 - **API:** as bases ficam em memória, sem validade por tempo, e são recarregadas a cada partida pelo aquecimento
   (`api/warmup.py`). Dados novos no Supabase aparecem depois de Reiniciar.
 - **Descrições por IA do EduCluster:** vêm na imagem (`educluster/descricoes/`, um JSON por contexto, com o modelo que

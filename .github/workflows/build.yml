@@ -5,8 +5,8 @@ name: Imagens do EnadeX
 on:
   push:
     branches: [main]
-    # Documentação e o compose da VPS não entram nas imagens: mudar só eles não gera build.
-    paths-ignore: ['**.md', 'deploy/**']
+    # Documentação, o compose da VPS e as ferramentas não entram nas imagens: mudar só eles não gera build.
+    paths-ignore: ['**.md', 'deploy/**', 'ferramentas/**']
   workflow_dispatch:
     inputs:
       backend_ref:

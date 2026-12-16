@@ -1,0 +1,12 @@
+{
+  "name": "enadex-infra-ferramentas",
+  "private": true,
+  "type": "module",
+  "description": "Verificação do cache da borda contra a produção.",
+  "scripts": {
+    "cache": "node cache.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "^1.50.0"
+  }
+}

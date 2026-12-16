@@ -9,7 +9,7 @@
 
 As listas têm o endereço EXATO que o site pede ao abrir cada página, com os parâmetros: a chave do cache é o endereço
 inteiro, e "estabilidade" não aproveita "estabilidade?rodadas=20". Foram medidas no navegador em 15/12/2026, nas 25
-páginas do sitemap. Para conferir depois de mudar o site, veja "Cache sem falhas" no RUNBOOK.
+páginas do sitemap. Para conferir depois de mudar o site: ferramentas/cache.mjs ("Cache sem falhas" no RUNBOOK).
 
 Cada rota pesada é calculada uma vez só. Em 05/11/2026, a versão anterior chamava tudo direto e depois pela borda: o
 segundo cálculo dos clusters de estudantes, sobre a memória já fragmentada, estourava o limite do container.
